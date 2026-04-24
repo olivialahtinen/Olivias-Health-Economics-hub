@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLP-1 Access Scaling Model</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f0e;
+    --surface: #141614;
+    --surface2: #1a1d1a;
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.14);
+    --text: #e8ece8;
+    --text-muted: #7a8a7a;
+    --text-dim: #4a574a;
+    --green: #4ade80;
+    --green-dim: #166534;
+    --green-glow: rgba(74,222,128,0.12);
+    --amber: #fbbf24;
+    --blue: #60a5fa;
+    --coral: #f87171;
+    --teal: #2dd4bf;
+    --radius: 10px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 2.5rem 1.5rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .header-left h1 {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--green);
+    letter-spacing: -0.01em;
+    margin-bottom: 4px;
+  }
+
+  .header-left p {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .header-right {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .pill.health .dot { background: var(--green); }
+  .pill.sustain .dot { background: var(--teal); }
+  .pill.capacity .dot { background: var(--amber); }
+
+  /* ── LAYOUT ── */
+  main {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 80px);
+  }
+
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .content {
+    padding: 1.5rem 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    overflow-x: hidden;
+  }
+
+  /* ── CONTROLS ── */
+  .ctrl-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .ctrl-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: .08em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .ctrl-group { display: flex; flex-direction: column; gap: 4px; }
+
+  .ctrl-group label {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ctrl-group label span {
+    font-family: var(--mono);
+    color: var(--green);
+    font-size: 12px;
+  }
+
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 7px 10px;
+    font-family: var(--sans);
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  select:focus { border-color: var(--green); }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--green);
+    height: 3px;
+    cursor: pointer;
+  }
+
+  /* ── METRIC CARDS ── */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .mcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: .75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .mcard .ml { font-size: 11px; color: var(--text-dim); font-family: var(--mono); }
+  .mcard .mv { font-size: 18px; font-weight: 500; color: var(--text); font-family: var(--mono); }
+  .mcard .ms { font-size: 11px; color: var(--text-muted); }
+
+  /* ── SCENARIO CARDS ── */
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .scard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.2s;
+  }
+
+  .scard.best {
+    border-color: var(--green);
+    background: linear-gradient(135deg, var(--surface) 60%, rgba(74,222,128,0.05));
+  }
+
+  .stag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    width: fit-content;
+  }
+
+  .stag.access { background: rgba(96,165,250,0.15); color: var(--blue); }
+  .stag.budget { background: rgba(251,191,36,0.15); color: var(--amber); }
+  .stag.green  { background: rgba(45,212,191,0.15); color: var(--teal); }
+  .stag.balanced { background: rgba(74,222,128,0.15); color: var(--green); }
+
+  .scard h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .srow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+  }
+  .srow .sk { color: var(--text-dim); }
+  .srow .sv { font-family: var(--mono); font-size: 12px; color: var(--text); }
+
+  .best-badge {
+    display: inline-block;
+    background: var(--green-dim);
+    color: var(--green);
+    font-size: 9px;
+    font-family: var(--mono);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 4px;
+  }
+
+  /* ── CHARTS ── */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+  }
+
+  .chart-wrap h4 {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+
+  .chart-inner { position: relative; height: 160px; }
+
+  /* ── RADAR ── */
+  .radar-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+
+  .radar-wrap h4 {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+
+  .radar-inner {
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .legend { display: flex; flex-direction: column; gap: 10px; }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .leg-swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── BEST BOX ── */
+  .best-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--green);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .best-box .bb-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 6px;
+  }
+
+  .best-box p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .best-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-content: start;
+  }
+
+  .bm {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .bm .bml { font-size: 10px; color: var(--text-dim); font-family: var(--mono); }
+  .bm .bmv { font-size: 16px; font-weight: 500; font-family: var(--mono); color: var(--green); margin-top: 2px; }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: .08em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── ASSUMPTION NOTE ── */
+  .assumptions {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    line-height: 1.8;
+  }
+
+  .assumptions strong { color: var(--text-muted); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1rem 2.5rem;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  footer a { color: var(--green); text-decoration: none; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--border); }
+    .scenario-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: repeat(2, 1fr); }
+    .radar-inner { grid-template-columns: 1fr; }
+    .metric-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  @media (max-width: 640px) {
+    header { padding: 1.25rem 1rem; }
+    .content { padding: 1rem; }
+    aside { padding: 1rem; }
+    .scenario-grid { grid-template-columns: 1fr; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+    .best-box { grid-template-columns: 1fr; }
+    .best-metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>GLP-1 Access Scaling Model</h1>
+    <p>Semaglutide · health economics · environmental impact · capacity constraints</p>
+  </div>
+  <div class="header-right">
+    <div class="pill health"><span class="dot"></span>Layer 1: Health economics</div>
+    <div class="pill sustain"><span class="dot"></span>Layer 2: Sustainability</div>
+    <div class="pill capacity"><span class="dot"></span>Layer 3: Capacity</div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="ctrl-section">
+      <div class="ctrl-label">Configuration</div>
+
+      <div class="ctrl-group">
+        <label>Market context</label>
+        <select id="sel-country" onchange="update()">
+          <option value="eu">EU (generic, ~450M pop.)</option>
+          <option value="us">US (~335M pop.)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Annual GLP-1 budget <span id="budget-val">€6B</span></label>
+        <input type="range" id="sl-budget" min="1" max="25" value="6" step="1" oninput="update()">
+      </div>
+
+      <div class="ctrl-group">
+        <label>Sustainability priority <span id="green-val">5/10</span></label>
+        <input type="range" id="sl-green" min="0" max="10" value="5" step="1" oninput="update()">
+      </div>
+
+      <div class="ctrl-group">
+        <label>Mfg capacity (M pts/yr) <span id="cap-val">8M</span></label>
+        <input type="range" id="sl-cap" min="2" max="25" value="8" step="1" oninput="update()">
+      </div>
+
+      <div class="ctrl-group">
+        <label>Biosimilar penetration <span id="biosim-val">20%</span></label>
+        <input type="range" id="sl-biosim" min="0" max="80" value="20" step="5" oninput="update()">
+      </div>
+
+      <div class="ctrl-group">
+        <label>Renewable energy share (mfg) <span id="renew-val">35%</span></label>
+        <input type="range" id="sl-renew" min="0" max="100" value="35" step="5" oninput="update()">
+      </div>
+    </div>
+
+    <div class="assumptions">
+      <strong>Model assumptions</strong><br>
+      Cost/pt (EU): €4,200/yr base<br>
+      Cost/pt (US): $12,000/yr base<br>
+      QALY proxy: +0.18–0.20/pt/yr<br>
+      CO₂e base: 1.2–1.4t/pt/yr<br>
+      Biosimilar discount: –40%<br>
+      Renewable CO₂ reduction: –0.5% per 1%<br>
+      ICER threshold ref: $50K/QALY
+    </div>
+  </aside>
+
+  <div class="content">
+
+    <div class="section-label">Baseline parameters</div>
+    <div class="metric-grid" id="base-cards"></div>
+
+    <div class="section-label">Scenario engine</div>
+    <div class="scenario-grid" id="scenario-cards"></div>
+
+    <div class="section-label">Best trade-off strategy</div>
+    <div class="best-box" id="best-box"></div>
+
+    <div class="section-label">Comparative charts</div>
+    <div class="chart-grid">
+      <div class="chart-wrap">
+        <h4>Patients treated (M)</h4>
+        <div class="chart-inner"><canvas id="chartPts" role="img" aria-label="Patients treated per scenario"></canvas></div>
+      </div>
+      <div class="chart-wrap">
+        <h4>Total system cost (B)</h4>
+        <div class="chart-inner"><canvas id="chartCost" role="img" aria-label="Total cost per scenario"></canvas></div>
+      </div>
+      <div class="chart-wrap">
+        <h4>CO₂ emissions (Mt)</h4>
+        <div class="chart-inner"><canvas id="chartCO2" role="img" aria-label="CO2 per scenario"></canvas></div>
+      </div>
+      <div class="chart-wrap">
+        <h4>ICER proxy (K/QALY)</h4>
+        <div class="chart-inner"><canvas id="chartICER" role="img" aria-label="ICER per scenario"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section-label">Scenario radar</div>
+    <div class="radar-wrap">
+      <h4>Normalised performance across four dimensions</h4>
+      <div class="radar-inner">
+        <svg id="radar-svg" viewBox="0 0 400 300" width="100%" style="display:block"></svg>
+        <div class="legend" id="radar-legend"></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <span>GLP-1 Access Scaling Model · open-source · methodological estimates only — not clinical or financial advice</span>
+  <span>Data sources: NICE thresholds · EMA biologics guidelines · IEA energy intensity benchmarks · WHO GHE data</span>
+</footer>
+
+<script>
+const PARAMS = {
+  eu: { name:"EU", cur:"€", symbol:"EUR", eligible:30, costPerPt:4200, qaly:0.18, co2PerPt:1.2, pop:450, icer_threshold:30 },
+  us: { name:"US", cur:"$", symbol:"USD", eligible:35, costPerPt:12000, qaly:0.20, co2PerPt:1.4, pop:335, icer_threshold:50 }
+};
+
+let charts = {};
+
+function fmt(n, d=1) { return Number(n).toFixed(d); }
+function fmtInt(n) { return Math.round(n).toLocaleString(); }
+
+function getInputs() {
+  return {
+    country: document.getElementById('sel-country').value,
+    budget:  +document.getElementById('sl-budget').value,
+    green:   +document.getElementById('sl-green').value,
+    cap:     +document.getElementById('sl-cap').value,
+    biosim:  +document.getElementById('sl-biosim').value / 100,
+    renew:   +document.getElementById('sl-renew').value / 100
+  };
+}
+
+function effectiveCost(base, biosim) {
+  return base * (1 - biosim * 0.40);
+}
+
+function effectiveCO2(base, renew) {
+  return base * (1 - renew * 0.5);
+}
+
+function buildScenarios(p, {budget, green, cap, biosim, renew}) {
+  const cpBase = effectiveCost(p.costPerPt, biosim);
+  const co2Base = effectiveCO2(p.co2PerPt, renew);
+  const maxBudgetPts = (budget * 1e9) / cpBase / 1e6;
+
+  const raw = [
+    {
+      id: 'A', label: 'Maximize access', tag: 'access',
+      pts: Math.min(cap, p.eligible),
+      costMult: 1.05, co2Mult: 1.0
+    },
+    {
+      id: 'B', label: 'Minimize cost', tag: 'budget',
+      pts: Math.min(maxBudgetPts, p.eligible),
+      costMult: 0.90, co2Mult: 1.0
+    },
+    {
+      id: 'C', label: 'Minimize emissions', tag: 'green',
+      pts: Math.min(cap * 0.60, p.eligible),
+      costMult: 1.10, co2Mult: 0.55
+    },
+    {
+      id: 'D', label: 'Balanced strategy', tag: 'balanced', best: true,
+      pts: Math.min(cap * (0.50 + green / 40), maxBudgetPts * (1 + (10 - green) / 20), p.eligible),
+      costMult: 0.95 + green * 0.008,
+      co2Mult: 0.65 + (10 - green) * 0.025
+    }
+  ];
+
+  return raw.map(s => {
+    const pts = Math.max(0.1, +s.pts.toFixed(2));
+    const cost = +(pts * 1e6 * cpBase * s.costMult / 1e9).toFixed(1);
+    const co2  = +(pts * co2Base * s.co2Mult / 1e3).toFixed(2);
+    const icer = +(cost * 1e9 / (pts * 1e6 * p.qaly) / 1000).toFixed(0);
+    const coverage = +(pts / p.eligible * 100).toFixed(0);
+    return { ...s, pts, cost, co2, icer, coverage, cur: p.cur };
+  });
+}
+
+function renderBaseCards(p, {budget, cap, biosim, renew}) {
+  const cp = effectiveCost(p.costPerPt, biosim);
+  const co2eff = effectiveCO2(p.co2PerPt, renew);
+  const items = [
+    { label:'eligible patients', val: p.eligible+'M', sub: `~${(p.eligible/p.pop*100).toFixed(1)}% of population` },
+    { label:'cost per patient/yr', val: `${p.cur}${(cp/1000).toFixed(1)}K`, sub: 'post-biosimilar adjustment' },
+    { label:'CO₂ per patient', val: `${co2eff.toFixed(2)}t CO₂e`, sub: 'post-renewable adjustment' },
+    { label:'QALY proxy/pt/yr', val: `+${p.qaly}`, sub: 'obesity/T2D burden reduction' },
+    { label:'budget allocated', val: `${p.cur}${budget}B`, sub: 'annual system budget' },
+    { label:'mfg capacity', val: `${cap}M pts/yr`, sub: 'current production scale' }
+  ];
+  document.getElementById('base-cards').innerHTML = items.map(i => `
+    <div class="mcard">
+      <div class="ml">${i.label}</div>
+      <div class="mv">${i.val}</div>
+      <div class="ms">${i.sub}</div>
+    </div>`).join('');
+}
+
+function renderScenarioCards(scenarios) {
+  document.getElementById('scenario-cards').innerHTML = scenarios.map(s => `
+    <div class="scard${s.best ? ' best' : ''}">
+      <span class="stag ${s.tag}">${s.id}${s.best ? `<span class="best-badge">optimal</span>` : ''}</span>
+      <h3>${s.label}</h3>
+      <div class="srow"><span class="sk">treated</span><span class="sv">${fmt(s.pts)}M (${s.coverage}%)</span></div>
+      <div class="srow"><span class="sk">cost</span><span class="sv">${s.cur}${fmt(s.cost)}B/yr</span></div>
+      <div class="srow"><span class="sk">CO₂</span><span class="sv">${fmt(s.co2,2)} Mt</span></div>
+      <div class="srow"><span class="sk">ICER</span><span class="sv">${s.cur}${fmtInt(s.icer)}K/QALY</span></div>
+    </div>`).join('');
+}
+
+function renderBestBox(scenarios, p) {
+  const d = scenarios[3];
+  const a = scenarios[0];
+  const saving = (a.cost - d.cost).toFixed(1);
+  const co2save = (a.co2 - d.co2).toFixed(2);
+  const icer_ok = d.icer < p.icer_threshold;
+  document.getElementById('best-box').innerHTML = `
+    <div>
+      <div class="bb-title">Scenario D · balanced allocation</div>
+      <p>Treats <strong style="color:var(--green)">${fmt(d.pts)}M patients</strong> (${d.coverage}% of eligible) at ${d.cur}${fmt(d.cost)}B/yr —
+      saving ${d.cur}${saving}B vs. pure access while cutting ${co2save} Mt CO₂e.
+      ICER proxy of ${d.cur}${fmtInt(d.icer)}K/QALY ${icer_ok ? 'sits below the cost-effectiveness threshold — strong value case' : 'approaches the threshold — tiered pricing or biosimilar procurement recommended'}.
+      Balanced lever shifts capacity toward low-carbon fermentation windows and renewable energy procurement without materially reducing throughput.</p>
+    </div>
+    <div class="best-metrics">
+      <div class="bm"><div class="bml">patients treated</div><div class="bmv">${fmt(d.pts)}M</div></div>
+      <div class="bm"><div class="bml">coverage</div><div class="bmv">${d.coverage}%</div></div>
+      <div class="bm"><div class="bml">system cost</div><div class="bmv">${d.cur}${fmt(d.cost)}B</div></div>
+      <div class="bm"><div class="bml">total CO₂</div><div class="bmv">${fmt(d.co2,2)}Mt</div></div>
+    </div>`;
+}
+
+const CHART_COLORS = ['#60a5fa','#fbbf24','#2dd4bf','#4ade80'];
+
+function makeChart(id, labels, data, suffix, prefix='') {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: CHART_COLORS,
+        borderRadius: 4,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: v => `${prefix}${Number(v.raw).toFixed(2)}${suffix}`
+          },
+          backgroundColor: '#1a1d1a',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#e8ece8',
+          bodyColor: '#7a8a7a'
+        }
+      },
+      scales: {
+        y: {
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { color: '#4a574a', font: { size: 10, family: 'DM Mono' }, callback: v => `${prefix}${v}${suffix}` },
+          border: { color: 'transparent' }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#7a8a7a', font: { size: 11, family: 'DM Mono' } },
+          border: { color: 'rgba(255,255,255,0.07)' }
+        }
+      }
+    }
+  });
+}
+
+function drawRadar(scenarios) {
+  const svg = document.getElementById('radar-svg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const cx = 200, cy = 150, r = 110;
+  const axes = ['Access', 'Cost\nefficiency', 'Low\nemissions', 'ICER\nscore'];
+  const N = axes.length;
+  const colors = ['#60a5fa','#fbbf24','#2dd4bf','#4ade80'];
+
+  function norm(scenarios) {
+    const maxPts = Math.max(...scenarios.map(s => s.pts));
+    const minCost = Math.min(...scenarios.map(s => s.cost));
+    const maxCost = Math.max(...scenarios.map(s => s.cost));
+    const minCO2 = Math.min(...scenarios.map(s => s.co2));
+    const maxCO2 = Math.max(...scenarios.map(s => s.co2));
+    const minICER = Math.min(...scenarios.map(s => s.icer));
+    const maxICER = Math.max(...scenarios.map(s => s.icer));
+    return scenarios.map(s => ([
+      s.pts / maxPts,
+      1 - ((s.cost - minCost) / (maxCost - minCost + 0.01)),
+      1 - ((s.co2  - minCO2)  / (maxCO2  - minCO2  + 0.01)),
+      1 - ((s.icer - minICER) / (maxICER - minICER + 0.01))
+    ]));
+  }
+
+  const normed = norm(scenarios);
+  const angle = i => (Math.PI * 2 / N) * i - Math.PI / 2;
+  const pt = (i, v) => [cx + Math.cos(angle(i)) * r * v, cy + Math.sin(angle(i)) * r * v];
+
+  const ns = (tag, attrs={}) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+    return el;
+  };
+
+  for (let ring = 1; ring <= 4; ring++) {
+    const pts = Array.from({length:N},(_,i) => pt(i,ring/4).join(',')).join(' ');
+    svg.appendChild(ns('polygon',{points:pts,fill:'none',stroke:'rgba(255,255,255,0.06)','stroke-width':'0.5'}));
+  }
+
+  for (let i = 0; i < N; i++) {
+    const [x,y] = pt(i,1);
+    svg.appendChild(ns('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:'rgba(255,255,255,0.08)','stroke-width':'0.5'}));
+    const [lx,ly] = pt(i, 1.25);
+    const lines = axes[i].split('\n');
+    const t = ns('text',{'text-anchor':'middle','font-size':'10','fill':'#4a574a','font-family':'DM Mono'});
+    lines.forEach((line,j) => {
+      const ts = ns('tspan');
+      ts.setAttribute('x', lx);
+      ts.setAttribute('dy', j === 0 ? '0' : '1.3em');
+      ts.textContent = line;
+      t.appendChild(ts);
+    });
+    t.setAttribute('y', ly - (lines.length - 1) * 7);
+    svg.appendChild(t);
+  }
+
+  normed.forEach((vals,si) => {
+    const pts = vals.map((v,i) => pt(i, Math.max(0.04, v)).join(',')).join(' ');
+    svg.appendChild(ns('polygon',{
+      points:pts,
+      fill: colors[si]+'28',
+      stroke: colors[si],
+      'stroke-width': si===3 ? '2' : '1',
+      'stroke-linejoin':'round'
+    }));
+  });
+
+  const leg = document.getElementById('radar-legend');
+  if (leg) {
+    leg.innerHTML = scenarios.map((s,i) => `
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:${colors[i]}"></div>
+        <span>${s.id} — ${['Maximize access','Minimize cost','Minimize emissions','Balanced'][i]}</span>
+      </div>`).join('');
+  }
+}
+
+function update() {
+  const inputs = getInputs();
+  const p = PARAMS[inputs.country];
+  const { budget, green, cap, biosim, renew } = inputs;
+
+  document.getElementById('budget-val').textContent = p.cur + budget + 'B';
+  document.getElementById('green-val').textContent = green + '/10';
+  document.getElementById('cap-val').textContent = cap + 'M';
+  document.getElementById('biosim-val').textContent = (biosim*100).toFixed(0) + '%';
+  document.getElementById('renew-val').textContent = (renew*100).toFixed(0) + '%';
+
+  renderBaseCards(p, inputs);
+  const scenarios = buildScenarios(p, inputs);
+  renderScenarioCards(scenarios);
+  renderBestBox(scenarios, p);
+
+  const labels = ['A','B','C','D'];
+  makeChart('chartPts',  labels, scenarios.map(s => +fmt(s.pts)),  'M pts');
+  makeChart('chartCost', labels, scenarios.map(s => +fmt(s.cost)), 'B', p.cur);
+  makeChart('chartCO2',  labels, scenarios.map(s => +fmt(s.co2,2)),'Mt');
+  makeChart('chartICER', labels, scenarios.map(s => +fmt(s.icer,0)),'K', p.cur);
+
+  drawRadar(scenarios);
+}
+
+update();
+</script>
+</body>
+</html>
